@@ -94,6 +94,10 @@ Misc:
       --dry-run                 test configuration and exit
 ```
 
+## TLS buffers
+
+Set `"release-buffers": true` in the `tls` object to let OpenSSL release unused record buffers on incoming miner connections. This saves memory on idle connections but can increase CPU usage on busy connections. The default is `false`.
+
 ## Donations
 
 The default donation fee is 2%, which can be reduced to 1% or completely disabled using the `donate-level` option. This fee applies only when you utilize more than 256 miners.

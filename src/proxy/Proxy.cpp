@@ -58,6 +58,7 @@
 
 #ifdef XMRIG_FEATURE_TLS
 #   include "base/net/tls/TlsContext.h"
+#   include <openssl/ssl.h>
 #endif
 
 
@@ -169,7 +170,14 @@ xmrig::Proxy::~Proxy()
 void xmrig::Proxy::connect()
 {
 #   ifdef XMRIG_FEATURE_TLS
-    m_tls = TlsContext::create(m_controller->config()->tls());
+    const auto &tls = m_controller->config()->tls();
+    m_tls = TlsContext::create(tls);
+
+#       ifdef SSL_MODE_RELEASE_BUFFERS
+    if (m_tls && tls.releaseBuffers()) {
+        SSL_CTX_set_mode(m_tls->ctx(), SSL_MODE_RELEASE_BUFFERS);
+    }
+#       endif
 #   endif
 
     m_splitter->connect();

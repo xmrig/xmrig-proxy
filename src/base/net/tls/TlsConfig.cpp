@@ -35,6 +35,7 @@ const char *TlsConfig::kCipherSuites    = "ciphersuites";
 const char *TlsConfig::kDhparam         = "dhparam";
 const char *TlsConfig::kGen             = "gen";
 const char *TlsConfig::kProtocols       = "protocols";
+const char *TlsConfig::kReleaseBuffers  = "release-buffers";
 
 static const char *kTLSv1               = "TLSv1";
 static const char *kTLSv1_1             = "TLSv1.1";
@@ -55,7 +56,8 @@ static const char *kTLSv1_3             = "TLSv1.3";
 xmrig::TlsConfig::TlsConfig(const rapidjson::Value &value)
 {
     if (value.IsObject()) {
-        m_enabled = Json::getBool(value, kEnabled, m_enabled);
+        m_enabled        = Json::getBool(value, kEnabled, m_enabled);
+        m_releaseBuffers = Json::getBool(value, kReleaseBuffers, m_releaseBuffers);
 
         setProtocols(Json::getString(value, kProtocols));
         setCert(Json::getString(value, kCert));
@@ -153,6 +155,10 @@ rapidjson::Value xmrig::TlsConfig::toJSON(rapidjson::Document &doc) const
     obj.AddMember(StringRef(kCiphers),      m_ciphers.toJSON(), allocator);
     obj.AddMember(StringRef(kCipherSuites), m_cipherSuites.toJSON(), allocator);
     obj.AddMember(StringRef(kDhparam),      m_dhparam.toJSON(), allocator);
+
+    if (m_releaseBuffers) {
+        obj.AddMember(StringRef(kReleaseBuffers), true, allocator);
+    }
 
     return obj;
 }

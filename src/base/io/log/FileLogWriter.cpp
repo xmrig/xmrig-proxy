@@ -1,6 +1,6 @@
 /* XMRig
- * Copyright (c) 2018-2021 SChernykh   <https://github.com/SChernykh>
- * Copyright (c) 2016-2021 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
+ * Copyright (c) 2018-2026 SChernykh   <https://github.com/SChernykh>
+ * Copyright (c) 2016-2026 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
  *
  *   This program is free software: you can redistribute it and/or modify
  *   it under the terms of the GNU General Public License as published by
@@ -31,11 +31,25 @@
 
 struct xmrig::FileLogWriter::State
 {
+    ~State()
+    {
+        close();
+    }
+
+
     bool save()
     {
+        // Keep the file open, antivirus software may scan it again each time it is closed.
+        if (file >= 0 && isRotated()) {
+            close();
+        }
+
         uv_fs_t req{};
-        const int file = uv_fs_open(nullptr, &req, path.data(), O_CREAT | O_WRONLY | O_APPEND, 0644, nullptr);
-        uv_fs_req_cleanup(&req);
+        if (file < 0) {
+            file = uv_fs_open(nullptr, &req, path.data(), O_CREAT | O_WRONLY | O_APPEND, 0644, nullptr);
+            uv_fs_req_cleanup(&req);
+        }
+
         if (file < 0) {
             return false;
         }
@@ -58,10 +72,39 @@ struct xmrig::FileLogWriter::State
         }
         uv_fs_req_cleanup(&req);
 
+        return written == buffer.size();
+    }
+
+
+    // The path leads to another file or nowhere after the log was renamed or removed.
+    // Truncation needs no check, O_APPEND continues at the new end.
+    bool isRotated() const
+    {
+        uv_fs_t opened{};
+        uv_fs_t current{};
+
+        const bool rotated = uv_fs_fstat(nullptr, &opened, file, nullptr) < 0 ||
+                             uv_fs_stat(nullptr, &current, path.data(), nullptr) < 0 ||
+                             opened.statbuf.st_ino != current.statbuf.st_ino ||
+                             opened.statbuf.st_dev != current.statbuf.st_dev;
+
+        uv_fs_req_cleanup(&opened);
+        uv_fs_req_cleanup(&current);
+
+        return rotated;
+    }
+
+
+    void close()
+    {
+        if (file < 0) {
+            return;
+        }
+
+        uv_fs_t req{};
         uv_fs_close(nullptr, &req, file, nullptr);
         uv_fs_req_cleanup(&req);
-
-        return written == buffer.size();
+        file = -1;
     }
 
 
@@ -113,6 +156,7 @@ struct xmrig::FileLogWriter::State
 
     bool busy    = false;
     bool closing = false;
+    int file     = -1;
     std::atomic<int64_t> pos{0};
     std::mutex mutex;
     std::string buffer;

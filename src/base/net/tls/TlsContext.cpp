@@ -170,7 +170,7 @@ bool xmrig::TlsContext::setCiphers(const char *ciphers)
 
     LOG_ERR("SSL_CTX_set_cipher_list(\"%s\") failed.", ciphers);
 
-    return true;
+    return false;
 }
 
 

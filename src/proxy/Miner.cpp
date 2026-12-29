@@ -160,8 +160,7 @@ void xmrig::Miner::setJob(Job &job, int64_t extra_nonce)
     using namespace rapidjson;
 
     if (hasExtension(EXT_NICEHASH)) {
-        snprintf(m_sendBuf, 4, "%02hhx", m_fixedByte);
-        memcpy(job.rawBlob() + (job.nonceOffset() + 3) * 2, m_sendBuf, 2);
+        Cvt::toHex(job.rawBlob() + (job.nonceOffset() + 3) * 2, 2, &m_fixedByte, 1);
     }
 
     m_diff = job.diff();
@@ -498,8 +497,9 @@ void xmrig::Miner::sendJob(const char *blob, const char *jobId, const char *targ
 {
     using namespace rapidjson;
 
-    Document doc(kObjectType);
-    auto &allocator = doc.GetAllocator();
+    alignas(8) char storage[4096];
+    Document::AllocatorType allocator(storage, sizeof(storage));
+    Document doc(kObjectType, &allocator);
 
     Value params(kObjectType);
     params.AddMember("blob",   StringRef(blob), allocator);

@@ -134,16 +134,8 @@ void xmrig::NonceStorage::setJob(const Job &job)
 
     m_job = job;
 
-    for (size_t i = 0; i < 256; ++i) {
-        const int64_t index = m_used[i];
-        if (index == 0) {
-            continue;
-        }
-
-        Miner *miner = this->miner(index);
-        if (miner) {
-            miner->setJob(m_job);
-        }
+    for (const auto &miner : m_miners) {
+        miner.second->setJob(m_job);
     }
 }
 

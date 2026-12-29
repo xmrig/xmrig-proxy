@@ -31,6 +31,7 @@
 #include "base/io/log/Log.h"
 #include "base/net/stratum/Job.h"
 #include "base/net/tools/NetBuffer.h"
+#include "base/tools/Baton.h"
 #include "base/tools/Cvt.h"
 #include "base/tools/Chrono.h"
 #include "net/JobResult.h"
@@ -52,6 +53,8 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <string>
 
 
 namespace xmrig {
@@ -59,6 +62,20 @@ namespace xmrig {
     char Miner::m_sendBuf[16384] = { 0 };
     Storage<Miner> Miner::m_storage;
 } // namespace xmrig
+
+
+struct xmrig::Miner::Write : Baton<uv_write_t>
+{
+    bool submit(uv_stream_t *stream)
+    {
+        const auto buf = uv_buf_init(&data.front(), static_cast<unsigned int>(data.size()));
+
+        return uv_write(&req, stream, &buf, 1, onWrite) == 0;
+    }
+
+    std::string data;
+    std::string next;
+};
 
 
 xmrig::Miner::Miner(const TlsContext *ctx, uint16_t port, bool strictTls) :
@@ -305,18 +322,14 @@ bool xmrig::Miner::send(BIO *bio)
         return false;
     }
 
-    const int rc = uv_try_write(reinterpret_cast<uv_stream_t*>(m_socket), &buf, 1);
+    const bool success = write(buf);
     (void) BIO_reset(bio);
 
-    if (rc < 0) {
+    if (!success) {
         shutdown(true);
-
-        return false;
     }
 
-    m_tx += buf.len;
-
-    return true;
+    return success;
 #   else
     return false;
 #   endif
@@ -423,23 +436,61 @@ void xmrig::Miner::send(int size)
         return;
     }
 
-    int rc = -1;
 #   ifdef XMRIG_FEATURE_TLS
     if (isTLS()) {
-        rc = m_tls->send(m_sendBuf, size) ? 0 : -1;
+        if (!m_tls->send(m_sendBuf, size)) {
+            shutdown(true);
+        }
+
+        return;
     }
-    else
 #   endif
-    {
-        uv_buf_t buf = uv_buf_init(m_sendBuf, (unsigned int) size);
-        rc = uv_try_write(reinterpret_cast<uv_stream_t*>(m_socket), &buf, 1);
+
+    if (!write(uv_buf_init(m_sendBuf, static_cast<unsigned int>(size)))) {
+        shutdown(true);
+    }
+}
+
+
+bool xmrig::Miner::write(const uv_buf_t &buf)
+{
+    constexpr size_t maxQueuedBytes = 4 * sizeof(m_sendBuf);
+    if (m_pending) {
+        if (buf.len > maxQueuedBytes - m_pending->data.size() - m_pending->next.size()) {
+            return false;
+        }
+
+        m_pending->next.append(buf.base, buf.len);
+        return true;
     }
 
-    if (rc < 0) {
-        return shutdown(true);
+    auto stream = reinterpret_cast<uv_stream_t *>(m_socket);
+    const int rc = uv_try_write(stream, &buf, 1);
+    if (rc < 0 && rc != UV_EAGAIN) {
+        return false;
     }
 
-    m_tx += size;
+    const size_t sent = rc < 0 ? 0 : static_cast<size_t>(rc);
+    m_tx += sent;
+    if (sent == buf.len) {
+        return true;
+    }
+
+    const size_t remaining = buf.len - sent;
+    if (remaining > maxQueuedBytes) {
+        return false;
+    }
+
+    // The TLS BIO and the shared send buffer are reused as soon as this call returns.
+    std::unique_ptr<Write> pending(new Write());
+    pending->data.assign(buf.base + sent, remaining);
+    if (!pending->submit(stream)) {
+        return false;
+    }
+
+    m_pending = pending.release();
+
+    return true;
 }
 
 
@@ -538,44 +589,42 @@ void xmrig::Miner::setState(State state)
 void xmrig::Miner::shutdown(bool had_error)
 {
     if (m_state == ClosingState) {
+        if (had_error && m_pending) {
+            closeStream(true);
+        }
+
         return;
     }
 
     setState(ClosingState);
     uv_read_stop(reinterpret_cast<uv_stream_t*>(m_socket));
 
-    // uv_shutdown gets stuck when the connection was not terminated gracefully
-    if (had_error) {
-        if (uv_is_closing(reinterpret_cast<uv_handle_t*>(m_socket)) == 0) {
-            uv_close(reinterpret_cast<uv_handle_t*>(m_socket), [](uv_handle_t* handle) {
-                Miner* miner = getMiner(handle->data);
-                if (!miner) {
-                    return;
-                }
+    if (had_error || !m_pending) {
+        closeStream(had_error);
+    }
+}
 
-                CloseEvent::start(miner);
-                m_storage.remove(handle->data);
-            });
+
+void xmrig::Miner::closeStream(bool had_error)
+{
+    auto stream = reinterpret_cast<uv_stream_t *>(m_socket);
+
+    // uv_shutdown gets stuck when the connection was not terminated gracefully
+    if (!had_error) {
+        auto request = new uv_shutdown_t;
+        const int rc = uv_shutdown(request, stream, [](uv_shutdown_t *req, int) {
+            closeSocket(req->handle);
+            delete req;
+        });
+
+        if (rc == 0) {
+            return;
         }
-        return;
+
+        delete request;
     }
 
-    uv_shutdown(new uv_shutdown_t, reinterpret_cast<uv_stream_t*>(m_socket), [](uv_shutdown_t* req, int) {
-
-        if (uv_is_closing(reinterpret_cast<uv_handle_t*>(req->handle)) == 0) {
-            uv_close(reinterpret_cast<uv_handle_t*>(req->handle), [](uv_handle_t *handle) {
-                Miner *miner = getMiner(handle->data);
-                if (!miner) {
-                    return;
-                }
-
-                CloseEvent::start(miner);
-                m_storage.remove(handle->data);
-            });
-        }
-
-        delete req;
-    });
+    closeSocket(stream);
 }
 
 
@@ -586,6 +635,21 @@ void xmrig::Miner::startTLS(const char *data)
         m_tls = new Tls(m_tlsCtx->ctx(), this);
     }
 #   endif
+}
+
+
+void xmrig::Miner::closeSocket(uv_stream_t *stream)
+{
+    auto socket = reinterpret_cast<uv_handle_t *>(stream);
+    if (!uv_is_closing(socket)) {
+        uv_close(socket, [](uv_handle_t *handle) {
+            auto miner = getMiner(handle->data);
+            if (miner) {
+                CloseEvent::start(miner);
+                m_storage.remove(handle->data);
+            }
+        });
+    }
 }
 
 
@@ -608,4 +672,41 @@ void xmrig::Miner::onTimeout(uv_timer_t *handle)
     }
 
     miner->shutdown(true);
+}
+
+
+void xmrig::Miner::onWrite(uv_write_t *req, int status)
+{
+    std::unique_ptr<Write> pending(static_cast<Write *>(req->data));
+    if (uv_is_closing(reinterpret_cast<uv_handle_t *>(req->handle))) {
+        return;
+    }
+
+    auto miner = getMiner(req->handle->data);
+    if (!miner) {
+        return;
+    }
+
+    miner->m_pending = nullptr;
+    bool failed = status < 0;
+    if (!failed) {
+        miner->m_tx += pending->data.size();
+        if (!pending->next.empty()) {
+            pending->data.clear();
+            pending->data.swap(pending->next);
+            if (pending->submit(req->handle)) {
+                miner->m_pending = pending.release();
+                return;
+            }
+
+            failed = true;
+        }
+    }
+
+    if (miner->m_state == ClosingState) {
+        miner->closeStream(failed);
+    }
+    else if (failed) {
+        miner->shutdown(true);
+    }
 }

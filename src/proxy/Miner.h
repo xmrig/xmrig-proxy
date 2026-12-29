@@ -105,6 +105,7 @@ protected:
 
 private:
     class Tls;
+    struct Write;
 
     constexpr static size_t kLoginTimeout  = 10 * 1000;
     constexpr static size_t kSocketTimeout = 60 * 10 * 1000;
@@ -112,6 +113,8 @@ private:
     bool isWritable() const;
     bool parseRequest(int64_t id, const char *method, const rapidjson::Value &params);
     bool send(BIO *bio);
+    bool write(const uv_buf_t &buf);
+    void closeStream(bool had_error);
     void heartbeat();
     void parse(char *line, size_t len);
     void read(ssize_t nread, const uv_buf_t *buf);
@@ -122,8 +125,10 @@ private:
     void shutdown(bool had_error);
     void startTLS(const char *data);
 
+    static void closeSocket(uv_stream_t *stream);
     static void onRead(uv_stream_t *stream, ssize_t nread, const uv_buf_t *buf);
     static void onTimeout(uv_timer_t *handle);
+    static void onWrite(uv_write_t *req, int status);
 
     inline bool isTLS() const { return m_tls != nullptr; }
 
@@ -158,6 +163,7 @@ private:
     int64_t m_extraNonce    = -1;
     uintptr_t m_key;
     uv_tcp_t *m_socket;
+    Write *m_pending        = nullptr;
 
     static char m_sendBuf[16384];
     static Storage<Miner> m_storage;

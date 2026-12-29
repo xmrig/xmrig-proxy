@@ -31,6 +31,7 @@
 #include "base/io/log/Log.h"
 #include "base/net/stratum/Job.h"
 #include "base/net/tools/NetBuffer.h"
+#include "base/tools/Baton.h"
 #include "base/tools/Cvt.h"
 #include "base/tools/Chrono.h"
 #include "net/JobResult.h"
@@ -52,9 +53,16 @@
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <string>
 
 
 namespace xmrig {
+    struct MinerWrite : Baton<uv_write_t>
+    {
+        std::string data;
+    };
+
     static int64_t nextId = 0;
     char Miner::m_sendBuf[16384] = { 0 };
     Storage<Miner> Miner::m_storage;
@@ -305,18 +313,14 @@ bool xmrig::Miner::send(BIO *bio)
         return false;
     }
 
-    const int rc = uv_try_write(reinterpret_cast<uv_stream_t*>(m_socket), &buf, 1);
+    const bool success = write(buf);
     (void) BIO_reset(bio);
 
-    if (rc < 0) {
+    if (!success) {
         shutdown(true);
-
-        return false;
     }
 
-    m_tx += buf.len;
-
-    return true;
+    return success;
 #   else
     return false;
 #   endif
@@ -423,23 +427,74 @@ void xmrig::Miner::send(int size)
         return;
     }
 
-    int rc = -1;
 #   ifdef XMRIG_FEATURE_TLS
     if (isTLS()) {
-        rc = m_tls->send(m_sendBuf, size) ? 0 : -1;
+        if (!m_tls->send(m_sendBuf, size)) {
+            shutdown(true);
+        }
+
+        return;
     }
-    else
 #   endif
-    {
-        uv_buf_t buf = uv_buf_init(m_sendBuf, (unsigned int) size);
-        rc = uv_try_write(reinterpret_cast<uv_stream_t*>(m_socket), &buf, 1);
+
+    if (!write(uv_buf_init(m_sendBuf, static_cast<unsigned int>(size)))) {
+        shutdown(true);
+    }
+}
+
+
+bool xmrig::Miner::write(const uv_buf_t &buf)
+{
+    auto stream = reinterpret_cast<uv_stream_t *>(m_socket);
+    const int rc = uv_try_write(stream, &buf, 1);
+    if (rc < 0 && rc != UV_EAGAIN) {
+        return false;
     }
 
-    if (rc < 0) {
-        return shutdown(true);
+    const size_t sent = rc < 0 ? 0 : static_cast<size_t>(rc);
+    m_tx += sent;
+    if (sent == buf.len) {
+        return true;
     }
 
-    m_tx += size;
+    constexpr size_t maxQueuedBytes = 4 * sizeof(m_sendBuf);
+    const size_t remaining = buf.len - sent;
+    if (remaining > maxQueuedBytes - m_pendingBytes) {
+        return false;
+    }
+
+    // The TLS BIO and the shared send buffer are reused as soon as this call returns.
+    auto pending = new MinerWrite();
+    pending->data.assign(buf.base + sent, remaining);
+    const auto tail = uv_buf_init(&pending->data.front(), static_cast<unsigned int>(remaining));
+    const int result = uv_write(&pending->req, stream, &tail, 1, [](uv_write_t *req, int status) {
+        std::unique_ptr<MinerWrite> baton(static_cast<MinerWrite *>(req->data));
+        if (uv_is_closing(reinterpret_cast<uv_handle_t *>(req->handle))) {
+            return;
+        }
+
+        auto miner = getMiner(req->handle->data);
+        if (!miner) {
+            return;
+        }
+
+        miner->m_pendingBytes -= baton->data.size();
+        if (status < 0) {
+            return miner->shutdown(true);
+        }
+
+        miner->m_tx += baton->data.size();
+    });
+
+    if (result < 0) {
+        delete pending;
+
+        return false;
+    }
+
+    m_pendingBytes += remaining;
+
+    return true;
 }
 
 

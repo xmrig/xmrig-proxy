@@ -112,6 +112,7 @@ private:
     bool isWritable() const;
     bool parseRequest(int64_t id, const char *method, const rapidjson::Value &params);
     bool send(BIO *bio);
+    bool write(const uv_buf_t &buf);
     void heartbeat();
     void parse(char *line, size_t len);
     void read(ssize_t nread, const uv_buf_t *buf);
@@ -137,6 +138,7 @@ private:
     int64_t m_id;
     int64_t m_loginId       = 0;
     LineReader m_reader;
+    size_t m_pendingBytes   = 0;
     ssize_t m_mapperId      = -1;
     State m_state           = WaitLoginState;
     std::bitset<EXT_MAX> m_extensions;

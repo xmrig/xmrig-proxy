@@ -1,6 +1,6 @@
 /* XMRig
- * Copyright (c) 2018-2021 SChernykh   <https://github.com/SChernykh>
- * Copyright (c) 2016-2021 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
+ * Copyright (c) 2018-2026 SChernykh   <https://github.com/SChernykh>
+ * Copyright (c) 2016-2026 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
  *
  *   This program is free software: you can redistribute it and/or modify
  *   it under the terms of the GNU General Public License as published by
@@ -77,6 +77,22 @@ xmrig::Coin::Coin(const rapidjson::Value &value)
     else if (value.IsObject() && !value.ObjectEmpty()) {
         m_id = parse(Json::getString(value, kField));
     }
+}
+
+
+bool xmrig::Coin::isDeprecated() const
+{
+    switch (m_id) {
+    case SUMO:
+    case GRAFT:
+    case TOWNFORGE:
+        return true;
+
+    default:
+        break;
+    }
+
+    return false;
 }
 
 

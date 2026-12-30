@@ -26,41 +26,71 @@
 #define XMRIG_TICKINGCOUNTER_H
 
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <numeric>
 #include <vector>
 
 
 template <class T> class TickingCounter
 {
 public:
-    inline TickingCounter(size_t tickTime) : m_tickTime(tickTime) {}
+    inline TickingCounter(size_t tickTime, size_t maxSeconds = 0) : m_tickTime(tickTime), m_limit(maxSeconds / tickTime) {}
 
 
     inline double calc(size_t seconds) const
     {
         const size_t ticks = seconds / m_tickTime;
-        const size_t size  = m_data.size();
+        const size_t size  = std::min(ticks, m_data.size());
 
-        uint64_t count = 0;
-        for (size_t i = size < ticks ? 0 : (size - ticks); i < size; ++i) {
-            count += m_data[i];
-        }
-
-        if (count == 0) {
+        if (size == 0) {
             return 0.0;
         }
 
-        return (double) count / (ticks * m_tickTime * 1000);
+        // After wrapping, the newest samples are just before the next write position.
+        const size_t head = std::min(size, m_pos);
+        const auto pos    = m_data.begin() + m_pos;
+
+        uint64_t count = std::accumulate(pos - head, pos, uint64_t(0));
+        count = std::accumulate(m_data.end() - (size - head), m_data.end(), count);
+
+        return count ? static_cast<double>(count) / (ticks * m_tickTime * 1000) : 0.0;
     }
 
 
     inline size_t tickTime() const { return m_tickTime; }
     inline void add(T count)       { m_pending += count; }
-    inline void tick()             { m_data.push_back(m_pending); m_pending = 0; }
+
+
+    inline void tick()
+    {
+        if (m_limit && !m_pending && m_data.empty()) {
+            return;
+        }
+
+        if (m_limit && m_data.size() == m_limit) {
+            m_data[m_pos++] = m_pending;
+
+            if (m_pos == m_limit) {
+                m_pos = 0;
+            }
+        }
+        else {
+            if (m_limit && m_data.size() == m_data.capacity()) {
+                m_data.reserve(std::min(m_limit, m_data.size() * 2 + 1));
+            }
+
+            m_data.push_back(m_pending);
+        }
+
+        m_pending = 0;
+    }
 
 private:
     size_t m_tickTime;
+    size_t m_limit;
+    size_t m_pos            = 0;
     std::vector<T> m_data;
     T m_pending             = 0;
 };

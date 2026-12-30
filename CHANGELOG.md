@@ -1,3 +1,14 @@
+# v6.xx.x
+- [#564](https://github.com/xmrig/xmrig-proxy/issues/564), [#613](https://github.com/xmrig/xmrig-proxy/pull/613) Log files: logging continues after the file is renamed, truncated or removed, the last lines before exit are no longer lost.
+- [#614](https://github.com/xmrig/xmrig-proxy/pull/614), [#618](https://github.com/xmrig/xmrig-proxy/pull/618) Fixed disconnects of miners with a slow connection: unsent data (up to 64 KB per miner) is queued and sent in batches.
+- [#614](https://github.com/xmrig/xmrig-proxy/pull/614) Fixed, traffic sent to TLS miners was counted twice in the API and access log.
+- [#615](https://github.com/xmrig/xmrig-proxy/pull/615) Reduced CPU usage when sending jobs to miners.
+- [#616](https://github.com/xmrig/xmrig-proxy/pull/616) TLS is now disabled if the `ciphers` option is set, but none of its ciphers is usable (TLS 1.3 ciphers belong to `ciphersuites`).
+- [#617](https://github.com/xmrig/xmrig-proxy/pull/617) Added `release-buffers` option to the `tls` object, it reduces memory usage of miner connections.
+- [#3888](https://github.com/xmrig/xmrig/pull/3888) Network: no more memory allocations on every read.
+- [#3899](https://github.com/xmrig/xmrig/pull/3899) Stratum: fixed crash on zero target, possible crash when switching to a backup pool and memory over-read with a too long session ID.
+- Deprecated algorithms and coins are now marked in the pool list at startup, see [ALGORITHMS.md](https://github.com/xmrig/xmrig/blob/master/doc/ALGORITHMS.md).
+
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.
 - [#604](https://github.com/xmrig/xmrig-proxy/pull/604) Fixed `SubmitEvent` memory leak in custom-diff submit.

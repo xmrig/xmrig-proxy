@@ -97,9 +97,8 @@ void xmrig::SimpleMapper::stop()
 {
     m_strategy->stop();
 
-    if (m_pending) {
-        m_pending->stop();
-    }
+    delete m_pending;
+    m_pending = nullptr;
 
     if (m_donate) {
         m_donate->stop();
@@ -135,6 +134,10 @@ void xmrig::SimpleMapper::submit(SubmitEvent *event)
 void xmrig::SimpleMapper::tick(uint64_t, uint64_t now)
 {
     m_strategy->tick(now);
+
+    if (m_pending) {
+        m_pending->tick(now);
+    }
 
     if (!m_miner) {
         m_idleTime++;
@@ -175,8 +178,12 @@ void xmrig::SimpleMapper::onActive(IStrategy *strategy, IClient *client)
 }
 
 
-void xmrig::SimpleMapper::onJob(IStrategy *, IClient *client, const Job &job, const rapidjson::Value &)
+void xmrig::SimpleMapper::onJob(IStrategy *strategy, IClient *client, const Job &job, const rapidjson::Value &)
 {
+    if (strategy == m_pending) {
+        return;
+    }
+
     if (m_controller->config()->isVerbose()) {
         LOG_INFO("%s " CYAN("%04u ") MAGENTA_BOLD("new job") " from " WHITE_BOLD("%s:%d") " diff " WHITE_BOLD("%" PRIu64) " algo " WHITE_BOLD("%s") " height " WHITE_BOLD("%" PRIu64),
                  Tags::network(), m_id, client->pool().host().data(), client->pool().port(), job.diff(), job.algorithm().name(), job.height());

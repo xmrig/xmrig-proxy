@@ -97,6 +97,10 @@ void xmrig::ExtraNonceMapper::gc()
 
 void xmrig::ExtraNonceMapper::reload(const Pools &pools)
 {
+    if (isSuspended()) {
+        return;
+    }
+
     delete m_pending;
 
     m_pending = pools.createStrategy(this);
@@ -141,7 +145,15 @@ void xmrig::ExtraNonceMapper::submit(SubmitEvent *event)
 
 void xmrig::ExtraNonceMapper::tick(uint64_t, uint64_t now)
 {
+    if (isSuspended()) {
+        return;
+    }
+
     m_strategy->tick(now);
+
+    if (m_pending) {
+        m_pending->tick(now);
+    }
 
     if (m_donate) {
         m_donate->tick(now);
@@ -195,8 +207,12 @@ void xmrig::ExtraNonceMapper::onActive(IStrategy *strategy, IClient *client)
 }
 
 
-void xmrig::ExtraNonceMapper::onJob(IStrategy *, IClient *client, const Job &job, const rapidjson::Value &)
+void xmrig::ExtraNonceMapper::onJob(IStrategy *strategy, IClient *client, const Job &job, const rapidjson::Value &)
 {
+    if (strategy == m_pending) {
+        return;
+    }
+
     if (m_donate) {
         if (m_donate->isActive() && client->id() != -1 && !m_donate->reschedule()) {
             m_donate->save(client, job);
@@ -216,8 +232,12 @@ void xmrig::ExtraNonceMapper::onLogin(IStrategy *strategy, IClient *client, rapi
 }
 
 
-void xmrig::ExtraNonceMapper::onPause(IStrategy *)
+void xmrig::ExtraNonceMapper::onPause(IStrategy *strategy)
 {
+    if (strategy == m_pending) {
+        return;
+    }
+
     m_storage->setActive(false);
 
     if (!isSuspended()) {
@@ -271,6 +291,12 @@ xmrig::SubmitCtx xmrig::ExtraNonceMapper::submitCtx(int64_t seq)
 
 void xmrig::ExtraNonceMapper::connect()
 {
+    if (isSuspended()) {
+        // The pool list may have changed while the mapper was idle.
+        delete m_strategy;
+        m_strategy = m_controller->config()->pools().createStrategy(this);
+    }
+
     m_suspended = 0;
     m_strategy->connect();
 
@@ -297,6 +323,9 @@ void xmrig::ExtraNonceMapper::suspend()
     m_storage->setActive(false);
     m_storage->reset();
     m_strategy->stop();
+
+    delete m_pending;
+    m_pending = nullptr;
 
     if (m_donate) {
         m_donate->stop();

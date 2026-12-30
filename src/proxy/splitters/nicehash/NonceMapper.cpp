@@ -107,6 +107,10 @@ void xmrig::NonceMapper::gc()
 
 void xmrig::NonceMapper::reload(const Pools &pools)
 {
+    if (isSuspended()) {
+        return;
+    }
+
     delete m_pending;
 
     m_pending = pools.createStrategy(this);
@@ -151,7 +155,15 @@ void xmrig::NonceMapper::submit(SubmitEvent *event)
 
 void xmrig::NonceMapper::tick(uint64_t, uint64_t now)
 {
+    if (isSuspended()) {
+        return;
+    }
+
     m_strategy->tick(now);
+
+    if (m_pending) {
+        m_pending->tick(now);
+    }
 
     if (m_donate) {
         m_donate->tick(now);
@@ -205,8 +217,12 @@ void xmrig::NonceMapper::onActive(IStrategy *strategy, IClient *client)
 }
 
 
-void xmrig::NonceMapper::onJob(IStrategy *, IClient *client, const Job &job, const rapidjson::Value &)
+void xmrig::NonceMapper::onJob(IStrategy *strategy, IClient *client, const Job &job, const rapidjson::Value &)
 {
+    if (strategy == m_pending) {
+        return;
+    }
+
     if (m_donate) {
         if (m_donate->isActive() && client->id() != -1 && !m_donate->reschedule()) {
             m_donate->save(client, job);
@@ -226,8 +242,12 @@ void xmrig::NonceMapper::onLogin(IStrategy *strategy, IClient *client, rapidjson
 }
 
 
-void xmrig::NonceMapper::onPause(IStrategy *)
+void xmrig::NonceMapper::onPause(IStrategy *strategy)
 {
+    if (strategy == m_pending) {
+        return;
+    }
+
     m_storage->setActive(false);
 
     if (!isSuspended()) {
@@ -281,6 +301,12 @@ xmrig::SubmitCtx xmrig::NonceMapper::submitCtx(int64_t seq)
 
 void xmrig::NonceMapper::connect()
 {
+    if (isSuspended()) {
+        // The pool list may have changed while the mapper was idle.
+        delete m_strategy;
+        m_strategy = m_controller->config()->pools().createStrategy(this);
+    }
+
     m_suspended = 0;
     m_strategy->connect();
 
@@ -307,6 +333,9 @@ void xmrig::NonceMapper::suspend()
     m_storage->setActive(false);
     m_storage->reset();
     m_strategy->stop();
+
+    delete m_pending;
+    m_pending = nullptr;
 
     if (m_donate) {
         m_donate->stop();

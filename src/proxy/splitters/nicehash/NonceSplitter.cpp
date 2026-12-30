@@ -186,7 +186,7 @@ void xmrig::NonceSplitter::login(LoginEvent *event)
     }
 
     connect();
-    login(event);
+    m_upstreams.back()->add(event->miner());
 }
 
 

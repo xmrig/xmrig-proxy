@@ -44,6 +44,10 @@ xmrig::NonceStorage::~NonceStorage() = default;
 
 bool xmrig::NonceStorage::add(Miner *miner)
 {
+    if (m_occupied == m_used.size()) {
+        return false;
+    }
+
     const int index = nextIndex(0);
     if (index == -1) {
         return false;
@@ -53,6 +57,7 @@ bool xmrig::NonceStorage::add(Miner *miner)
 
     m_index = index;
     m_used[index] = miner->id();
+    ++m_occupied;
     m_miners[miner->id()] = miner;
 
     if (isActive()) {
@@ -102,6 +107,7 @@ xmrig::Miner *xmrig::NonceStorage::miner(int64_t id)
 
 void xmrig::NonceStorage::remove(const Miner *miner)
 {
+    // Keep the slot occupied until the next job.
     m_used[miner->fixedByte()] = -miner->id();
 
     auto it = m_miners.find(miner->id());
@@ -114,6 +120,7 @@ void xmrig::NonceStorage::remove(const Miner *miner)
 void xmrig::NonceStorage::reset()
 {
     std::fill(m_used.begin(), m_used.end(), 0);
+    m_occupied = 0;
 }
 
 
@@ -122,6 +129,7 @@ void xmrig::NonceStorage::setJob(const Job &job)
     for (size_t i = 0; i < 256; ++i) {
         if (m_used[i] < 0) {
             m_used[i] = 0;
+            --m_occupied;
         }
     }
 

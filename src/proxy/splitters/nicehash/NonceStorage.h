@@ -72,6 +72,7 @@ private:
     Job m_prevJob;
     std::map<int64_t, Miner*> m_miners;
     std::vector<int64_t> m_used;
+    size_t m_occupied = 0;
     uint8_t m_index;
 };
 

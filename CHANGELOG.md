@@ -12,6 +12,7 @@
 - [#3888](https://github.com/xmrig/xmrig/pull/3888) Network: no more memory allocations on every read.
 - [#3899](https://github.com/xmrig/xmrig/pull/3899) Stratum: fixed crash on zero target, possible crash when switching to a backup pool and memory over-read with a too long session ID.
 - Deprecated algorithms and coins are now marked in the pool list at startup, see [ALGORITHMS.md](https://github.com/xmrig/xmrig/blob/master/doc/ALGORITHMS.md).
+- Fixed, the proxy could silently use another config file and wallet if the given config file or pools were not usable, pool options without `--url` are now ignored with a warning.
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

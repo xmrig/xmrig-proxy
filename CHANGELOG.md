@@ -15,6 +15,7 @@
 - Deprecated algorithms and coins are now marked in the pool list at startup, see [ALGORITHMS.md](https://github.com/xmrig/xmrig/blob/master/doc/ALGORITHMS.md).
 - Fixed, the proxy could silently use another config file and wallet if the given config file or pools were not usable, pool options without `--url` are now ignored with a warning.
 - Fixed, a command line option such as `--http-port` or `--api-worker-id` replaced the whole object from the config file, now they are merged.
+- HTTP API: fixed, changes of the `http` options could crash the proxy or stop solo mining.
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

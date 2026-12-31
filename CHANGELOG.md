@@ -18,6 +18,7 @@
 - Fixed, a command line option such as `--http-port` or `--api-worker-id` replaced the whole object from the config file, now they are merged.
 - HTTP API: fixed, changes of the `http` options could crash the proxy or stop solo mining.
 - DNS: failed lookups are no longer cached and the last known address is used again, fixed possible crashes (broken since v6.24.0).
+- TLS: fixed memory leaks on failed and replaced connections.
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

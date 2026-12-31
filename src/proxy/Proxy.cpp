@@ -306,4 +306,8 @@ void xmrig::Proxy::tick()
 
     m_splitter->tick(m_ticks);
     m_workers->tick(m_ticks);
+
+#   ifdef XMRIG_FEATURE_API
+    m_controller->api()->tick();
+#   endif
 }

@@ -1,6 +1,6 @@
 /* XMRig
- * Copyright (c) 2018-2021 SChernykh   <https://github.com/SChernykh>
- * Copyright (c) 2016-2021 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
+ * Copyright (c) 2018-2026 SChernykh   <https://github.com/SChernykh>
+ * Copyright (c) 2016-2026 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
  *
  *   This program is free software: you can redistribute it and/or modify
  *   it under the terms of the GNU General Public License as published by
@@ -66,18 +66,24 @@ bool xmrig::Httpd::start()
         return true;
     }
 
-    bool tls = false;
-
-#   ifdef XMRIG_FEATURE_TLS
-    m_http = new HttpsServer(m_httpListener);
-    tls = m_http->setTls(m_base->config()->tls());
-#   else
-    m_http = new HttpServer(m_httpListener);
-#   endif
+    if (!m_http) {
+#       ifdef XMRIG_FEATURE_TLS
+        m_http = new HttpsServer(m_httpListener);
+#       else
+        m_http = new HttpServer(m_httpListener);
+#       endif
+    }
 
     m_server = new TcpServer(config.host(), config.port(), m_http);
 
     const int rc = m_server->bind();
+
+#   ifdef XMRIG_FEATURE_TLS
+    const bool tls = rc >= 0 && m_http->setTls(m_base->config()->tls());
+#   else
+    constexpr bool tls = false;
+#   endif
+
     Log::print(GREEN_BOLD(" * ") WHITE_BOLD("%-13s") CSI "1;%dm%s:%d" " " RED_BOLD("%s"),
                "HTTP API",
                tls ? 32 : 36,
@@ -87,7 +93,9 @@ bool xmrig::Httpd::start()
                );
 
     if (rc < 0) {
-        stop();
+        // Destroying the HTTP server on each retry would also close outgoing requests.
+        delete m_server;
+        m_server = nullptr;
 
         return false;
     }

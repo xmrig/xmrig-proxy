@@ -11,8 +11,10 @@
 - [#625](https://github.com/xmrig/xmrig-proxy/pull/625) Stratum: fixed response timeout (broken since v6.26.0) and refused logins, in both cases the proxy now switches to a backup pool. Rejected shares no longer cause a reconnect on the first backup pool.
 - [#3888](https://github.com/xmrig/xmrig/pull/3888) Network: no more memory allocations on every read.
 - [#3899](https://github.com/xmrig/xmrig/pull/3899) Stratum: fixed crash on zero target, possible crash when switching to a backup pool and memory over-read with a too long session ID.
+- [#3901](https://github.com/xmrig/xmrig/pull/3901) HTTP API: if the server fails to start, for example because the port is in use, the proxy now tries again every 10 seconds and no longer crashes on the next config change.
 - Deprecated algorithms and coins are now marked in the pool list at startup, see [ALGORITHMS.md](https://github.com/xmrig/xmrig/blob/master/doc/ALGORITHMS.md).
 - Fixed, the proxy could silently use another config file and wallet if the given config file or pools were not usable, pool options without `--url` are now ignored with a warning.
+- Fixed, a command line option such as `--http-port` or `--api-worker-id` replaced the whole object from the config file, now they are merged.
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

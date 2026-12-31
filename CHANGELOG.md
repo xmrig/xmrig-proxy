@@ -5,6 +5,10 @@
 - [#615](https://github.com/xmrig/xmrig-proxy/pull/615) Reduced CPU usage when sending jobs to miners.
 - [#616](https://github.com/xmrig/xmrig-proxy/pull/616) TLS is now disabled if the `ciphers` option is set, but none of its ciphers is usable (TLS 1.3 ciphers belong to `ciphersuites`).
 - [#617](https://github.com/xmrig/xmrig-proxy/pull/617) Added `release-buffers` option to the `tls` object, it reduces memory usage of miner connections.
+- [#620](https://github.com/xmrig/xmrig-proxy/pull/620) Workers: hashrate history is limited to 24 hours, before that memory usage grew as long as the proxy was running.
+- [#621](https://github.com/xmrig/xmrig-proxy/pull/621) Workers: fixed small memory leak on every miner connection.
+- [#624](https://github.com/xmrig/xmrig-proxy/pull/624) Fixed pool changes without a restart: a new pool that is not available yet is now retried, idle NiceHash upstreams no longer connect twice.
+- [#625](https://github.com/xmrig/xmrig-proxy/pull/625) Stratum: fixed response timeout (broken since v6.26.0) and refused logins, in both cases the proxy now switches to a backup pool. Rejected shares no longer cause a reconnect on the first backup pool.
 - [#3888](https://github.com/xmrig/xmrig/pull/3888) Network: no more memory allocations on every read.
 - [#3899](https://github.com/xmrig/xmrig/pull/3899) Stratum: fixed crash on zero target, possible crash when switching to a backup pool and memory over-read with a too long session ID.
 - Deprecated algorithms and coins are now marked in the pool list at startup, see [ALGORITHMS.md](https://github.com/xmrig/xmrig/blob/master/doc/ALGORITHMS.md).

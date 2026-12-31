@@ -31,7 +31,7 @@
 
 xmrig::Worker::Worker() :
     m_id(0),
-    m_hashrate(4),
+    m_hashrate(4, 24 * 60 * 60),
     m_accepted(0),
     m_connections(0),
     m_hashes(0),
@@ -46,7 +46,7 @@ xmrig::Worker::Worker(size_t id, const std::string &name, const std::string &ip)
     m_id(id),
     m_ip(ip),
     m_name(name),
-    m_hashrate(4),
+    m_hashrate(4, 24 * 60 * 60),
     m_accepted(0),
     m_connections(1),
     m_hashes(0),

@@ -117,7 +117,7 @@ void xmrig::Workers::reset()
     }
 
     for (const Miner *miner : m_controller->miners()) {
-        if (miner->mapperId() != -1) {
+        if (miner->mapperId() != -1 && miner->routeId() == -1) {
             add(miner);
         }
     }
@@ -340,14 +340,11 @@ void xmrig::Workers::reject(const SubmitEvent *event)
 
 void xmrig::Workers::remove(const CloseEvent *event)
 {
-    if (event->miner()->routeId() != -1) {
+    const auto it = m_miners.find(event->miner()->id());
+    if (it == m_miners.end()) {
         return;
     }
 
-    size_t index = 0;
-    if (!indexByMiner(event->miner(), &index)) {
-        return;
-    }
-
-    m_workers[index].remove();
+    m_workers[it->second].remove();
+    m_miners.erase(it);
 }

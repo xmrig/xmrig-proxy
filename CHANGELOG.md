@@ -1,4 +1,5 @@
 # v6.xx.x
+- [#3500](https://github.com/xmrig/xmrig/issues/3500), [#3700](https://github.com/xmrig/xmrig/issues/3700) DNS: fixed host names that the static Linux build could not resolve if the name server answers IPv6 requests with an error.
 - [#564](https://github.com/xmrig/xmrig-proxy/issues/564), [#613](https://github.com/xmrig/xmrig-proxy/pull/613) Log files: logging continues after the file is renamed, truncated or removed, the last lines before exit are no longer lost.
 - [#614](https://github.com/xmrig/xmrig-proxy/pull/614), [#618](https://github.com/xmrig/xmrig-proxy/pull/618) Fixed disconnects of miners with a slow connection: unsent data (up to 64 KB per miner) is queued and sent in batches.
 - [#614](https://github.com/xmrig/xmrig-proxy/pull/614) Fixed, traffic sent to TLS miners was counted twice in the API and access log.
@@ -16,6 +17,7 @@
 - Fixed, the proxy could silently use another config file and wallet if the given config file or pools were not usable, pool options without `--url` are now ignored with a warning.
 - Fixed, a command line option such as `--http-port` or `--api-worker-id` replaced the whole object from the config file, now they are merged.
 - HTTP API: fixed, changes of the `http` options could crash the proxy or stop solo mining.
+- DNS: failed lookups are no longer cached and the last known address is used again, fixed possible crashes (broken since v6.24.0).
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

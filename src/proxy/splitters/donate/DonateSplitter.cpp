@@ -5,8 +5,8 @@
  * Copyright 2014-2016 Wolf9466    <https://github.com/OhGodAPet>
  * Copyright 2016      Jay D Dee   <jayddee246@gmail.com>
  * Copyright 2017-2018 XMR-Stak    <https://github.com/fireice-uk>, <https://github.com/psychocrypt>
- * Copyright 2018-2021 SChernykh   <https://github.com/SChernykh>
- * Copyright 2016-2021 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
+ * Copyright 2018-2026 SChernykh   <https://github.com/SChernykh>
+ * Copyright 2016-2026 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
  *
  *   This program is free software: you can redistribute it and/or modify
  *   it under the terms of the GNU General Public License as published by
@@ -76,16 +76,19 @@ void xmrig::DonateSplitter::login(LoginEvent *event)
         return;
     }
 
-#   ifdef NDEBUG
-    if (!url.contains("xmrig.com")) {
-        return reject(event);
-    }
-#   endif
-
     Pool pool(url);
     if (!pool.isValid()) {
         return reject(event);
     }
+
+#   ifndef APP_DEBUG
+    static const char *kDomain = ".xmrig.com";
+    const char *domain         = strstr(pool.host(), kDomain);
+
+    if (!domain || strcmp(domain, kDomain) != 0) {
+        return reject(event);
+    }
+#   endif
 
     pool.setUser(miner->user());
     pool.setRigId(miner->rigId());

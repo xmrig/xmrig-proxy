@@ -1,5 +1,4 @@
 # v6.xx.x
-- [#3500](https://github.com/xmrig/xmrig/issues/3500), [#3700](https://github.com/xmrig/xmrig/issues/3700) DNS: fixed host names that the static Linux build could not resolve if the name server answers IPv6 requests with an error.
 - [#564](https://github.com/xmrig/xmrig-proxy/issues/564), [#613](https://github.com/xmrig/xmrig-proxy/pull/613) Log files: logging continues after the file is renamed, truncated or removed, the last lines before exit are no longer lost.
 - [#614](https://github.com/xmrig/xmrig-proxy/pull/614), [#618](https://github.com/xmrig/xmrig-proxy/pull/618) Fixed disconnects of miners with a slow connection: unsent data (up to 64 KB per miner) is queued and sent in batches.
 - [#614](https://github.com/xmrig/xmrig-proxy/pull/614) Fixed, traffic sent to TLS miners was counted twice in the API and access log.
@@ -10,6 +9,7 @@
 - [#621](https://github.com/xmrig/xmrig-proxy/pull/621) Workers: fixed small memory leak on every miner connection.
 - [#624](https://github.com/xmrig/xmrig-proxy/pull/624) Fixed pool changes without a restart: a new pool that is not available yet is now retried, idle NiceHash upstreams no longer connect twice.
 - [#625](https://github.com/xmrig/xmrig-proxy/pull/625) Stratum: fixed response timeout (broken since v6.26.0) and refused logins, in both cases the proxy now switches to a backup pool. Rejected shares no longer cause a reconnect on the first backup pool.
+- [#3500](https://github.com/xmrig/xmrig/issues/3500), [#3700](https://github.com/xmrig/xmrig/issues/3700) DNS: fixed host names that the static Linux build could not resolve if the name server answers IPv6 requests with an error.
 - [#3888](https://github.com/xmrig/xmrig/pull/3888) Network: no more memory allocations on every read.
 - [#3899](https://github.com/xmrig/xmrig/pull/3899) Stratum: fixed crash on zero target, possible crash when switching to a backup pool and memory over-read with a too long session ID.
 - [#3901](https://github.com/xmrig/xmrig/pull/3901) HTTP API: if the server fails to start, for example because the port is in use, the proxy now tries again every 10 seconds and no longer crashes on the next config change.
@@ -22,6 +22,7 @@
 - Fixed, shares were rejected with `Bad gateway` if the donation server became unavailable in the middle of a donation round.
 - Fixed, errors were ignored if the address or the port for miners or for the HTTP API could not be used.
 - HTTP API: added limits of 1 MB per request and 64 connections.
+- Stricter check of the donation address sent by miners.
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

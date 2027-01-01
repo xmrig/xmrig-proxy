@@ -21,6 +21,7 @@
 - TLS: fixed memory leaks on failed and replaced connections.
 - Fixed, shares were rejected with `Bad gateway` if the donation server became unavailable in the middle of a donation round.
 - Fixed, errors were ignored if the address or the port for miners or for the HTTP API could not be used.
+- HTTP API: added limits of 1 MB per request and 64 connections.
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

@@ -159,6 +159,10 @@ void xmrig::Miner::setJob(Job &job, int64_t extra_nonce)
 {
     using namespace rapidjson;
 
+    if (job.size() == 0) {
+        return;
+    }
+
     if (hasExtension(EXT_NICEHASH)) {
         Cvt::toHex(job.rawBlob() + (job.nonceOffset() + 3) * 2, 2, &m_fixedByte, 1);
     }

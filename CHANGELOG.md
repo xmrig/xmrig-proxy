@@ -25,6 +25,7 @@
 - Stricter check of the donation address sent by miners.
 - Solo mining: fixed invalid Monero blocks in `extra_nonce` mode (broken since v6.19.2).
 - Self-select: fixed `submit-to-origin` option, blocks were sent to the daemon with a wrong nonce.
+- Self-select: fixed crash if a miner connects before the first block template is received.
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

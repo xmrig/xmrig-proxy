@@ -233,6 +233,10 @@ void xmrig::NonceMapper::onJob(IStrategy *strategy, IClient *client, const Job &
     }
 
     setJob(client->pool().host(), client->pool().port(), job);
+
+    if (strategy == m_strategy) {
+        m_storage->setActive(true);
+    }
 }
 
 

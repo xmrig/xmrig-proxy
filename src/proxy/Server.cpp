@@ -5,8 +5,8 @@
  * Copyright 2014-2016 Wolf9466    <https://github.com/OhGodAPet>
  * Copyright 2016      Jay D Dee   <jayddee246@gmail.com>
  * Copyright 2017-2018 XMR-Stak    <https://github.com/fireice-uk>, <https://github.com/psychocrypt>
- * Copyright 2018-2020 SChernykh   <https://github.com/SChernykh>
- * Copyright 2016-2020 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
+ * Copyright 2018-2026 SChernykh   <https://github.com/SChernykh>
+ * Copyright 2016-2026 XMRig       <https://github.com/xmrig>, <support@xmrig.com>
  *
  *   This program is free software: you can redistribute it and/or modify
  *   it under the terms of the GNU General Public License as published by
@@ -67,9 +67,11 @@ bool xmrig::Server::bind()
         return false;
     }
 
-    uv_tcp_bind(m_server, reinterpret_cast<const sockaddr*>(&m_addr), m_version == 6 ? UV_TCP_IPV6ONLY : 0);
+    int r = uv_tcp_bind(m_server, reinterpret_cast<const sockaddr*>(&m_addr), m_version == 6 ? UV_TCP_IPV6ONLY : 0);
+    if (r == 0) {
+        r = uv_listen(reinterpret_cast<uv_stream_t*>(m_server), 511, Server::onConnection);
+    }
 
-    const int r = uv_listen(reinterpret_cast<uv_stream_t*>(m_server), 511, Server::onConnection);
     if (r) {
         LOG_ERR("[%s:%u] listen error: \"%s\"", m_host.data(), m_port, uv_strerror(r));
         return false;

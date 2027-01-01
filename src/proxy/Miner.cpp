@@ -182,7 +182,7 @@ void xmrig::Miner::setJob(Job &job, int64_t extra_nonce)
         m_signatureData = job.rawSigKey();
     }
 
-    if (job.hasViewTag()) {
+    if (job.hasMinerSignature() && job.hasViewTag()) {
         job.setViewTagInMinerTx(m_viewTag);
     }
 

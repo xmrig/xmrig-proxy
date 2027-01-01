@@ -23,6 +23,7 @@
 - Fixed, errors were ignored if the address or the port for miners or for the HTTP API could not be used.
 - HTTP API: added limits of 1 MB per request and 64 connections.
 - Stricter check of the donation address sent by miners.
+- Solo mining: fixed invalid Monero blocks in `extra_nonce` mode (broken since v6.19.2).
 
 # v6.27.0
 - [#600](https://github.com/xmrig/xmrig-proxy/pull/600) Updated FCMP++ block template layout.

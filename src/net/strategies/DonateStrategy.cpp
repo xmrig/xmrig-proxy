@@ -50,8 +50,6 @@ xmrig::DonateStrategy::DonateStrategy(Controller *controller, IStrategyListener 
 
     m_client->setRetryPause(5000);
     m_client->setQuiet(true);
-
-    m_target = (100 - controller->config()->pools().donateLevel()) * 60 * randomf(0.5, 1.5);
 }
 
 
@@ -98,6 +96,9 @@ int64_t xmrig::DonateStrategy::submit(const JobResult &result)
 
 void xmrig::DonateStrategy::connect()
 {
+    if (m_ticks >= m_target) {
+        m_target = m_ticks + (100 - m_controller->config()->pools().donateLevel()) * 60 * randomf(0.5, 1.5);
+    }
 }
 
 

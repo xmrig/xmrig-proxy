@@ -140,7 +140,20 @@ void xmrig::Miner::forwardJob(const Job &job, const char *algo)
 
 void xmrig::Miner::replyWithError(int64_t id, const char *message)
 {
-    send(snprintf(m_sendBuf, sizeof(m_sendBuf), "{\"id\":%" PRId64 ",\"jsonrpc\":\"2.0\",\"error\":{\"code\":-1,\"message\":\"%s\"}}\n", id, message));
+    using namespace rapidjson;
+
+    Document doc(kObjectType);
+    auto &allocator = doc.GetAllocator();
+
+    Value error(kObjectType);
+    error.AddMember("code",    -1, allocator);
+    error.AddMember("message", StringRef(message), allocator);
+
+    doc.AddMember("id",      id, allocator);
+    doc.AddMember("jsonrpc", "2.0", allocator);
+    doc.AddMember("error",   error, allocator);
+
+    send(doc);
 }
 
 

@@ -52,11 +52,7 @@ xmrig::Server::~Server()
 
 bool xmrig::Server::bind()
 {
-    if (!m_version) {
-        return false;
-    }
-
-    int r = uv_tcp_bind(m_server, reinterpret_cast<const sockaddr*>(&m_addr), m_version == 6 ? UV_TCP_IPV6ONLY : 0);
+    int r = m_version ? uv_tcp_bind(m_server, reinterpret_cast<const sockaddr*>(&m_addr), m_version == 6 ? UV_TCP_IPV6ONLY : 0) : UV_EINVAL;
     if (r == 0) {
         r = uv_listen(reinterpret_cast<uv_stream_t*>(m_server), 511, Server::onConnection);
     }
